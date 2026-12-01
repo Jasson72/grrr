@@ -1,0 +1,46 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      # -m, not bare pytest: the repo root has to be on sys.path for
+      # "from model import train_model" to resolve inside tests/.
+      - run: python -m pytest -q
+
+  train:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      # The accuracy gate already lives in tests/test_model.py
+      # (test_model_accuracy asserts >= 0.90). This job only runs because
+      # the tests passed, then keeps the fitted model.
+      - run: python train.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: model
+          path: model.joblib
+          retention-days: 7
